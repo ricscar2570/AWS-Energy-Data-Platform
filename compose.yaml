@@ -35,9 +35,33 @@ services:
     command: taskmanager
   warehouse:
     image: clickhouse/clickhouse-server:24.8
+    volumes: ["./ops/monitor/clickhouse.xml:/etc/clickhouse-server/config.d/energy.xml:ro"]
     environment:
       CLICKHOUSE_DB: energy
       CLICKHOUSE_USER: energy
       CLICKHOUSE_PASSWORD: local-demo
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     ports: ["127.0.0.1:8123:8123"]
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    volumes: ["./ops/monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_ADMIN_PASSWORD: local-demo
+    volumes:
+      - ./ops/monitor/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/monitor/dashboards:/etc/energy:ro
+    ports: ["127.0.0.1:3000:3000"]
+  bridge:
+    profiles: [live]
+    build:
+      context: .
+      dockerfile: ops/Dockerfile
+    volumes: ["state:/state"]
+    ports: ["127.0.0.1:9610:9610"]
+volumes:
+  state:

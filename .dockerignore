@@ -1,0 +1,9 @@
+*
+!ops/
+!scripts/
+ops/*
+scripts/*
+!ops/bridge.py
+!ops/Dockerfile
+!scripts/energy_contract.py
+!scripts/ledger.py
