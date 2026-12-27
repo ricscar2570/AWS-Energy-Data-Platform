@@ -15,7 +15,7 @@ done
 docker compose exec -T master /opt/flink/bin/sql-client.sh -f /opt/flink/windows.sql | tee /tmp/energy-sql.log
 grep -q 'Job ID' /tmp/energy-sql.log
 docker compose up -d --build bridge
-curl --retry 30 --retry-connrefused --retry-delay 2 -fsS localhost:9610/metrics >/dev/null
+curl --retry 30 --retry-all-errors --retry-delay 2 -fsS localhost:9610/metrics >/dev/null
 curl -fsS -u admin:local-demo localhost:3000/api/dashboards/uid/energy >/dev/null
 python -m ops.stack
 sleep 7

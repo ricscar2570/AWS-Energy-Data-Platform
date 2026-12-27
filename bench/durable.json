@@ -7,8 +7,8 @@
   "wh": 1900000,
   "offsets": 200000,
   "batch_size": 1000,
-  "seconds": 6.064374694997241,
-  "rows_per_second": 32979,
-  "p95_commit_ms": 40.581125151220476,
-  "reopen_and_replay_ms": 2.961342999697081
+  "seconds": 6.383417646004091,
+  "rows_per_second": 31331,
+  "p95_commit_ms": 37.63941320075901,
+  "reopen_and_replay_ms": 2.743827000813326
 }

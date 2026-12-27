@@ -17,11 +17,13 @@ def decode(record):
     return json.loads(body) if isinstance(body, (str, bytes)) else body
 
 
-def instant(value):
+def instant(value, legacy=False):
     if isinstance(value, str) and "T" in value:
         dt = datetime.fromisoformat(value)
         if dt.tzinfo is None:
-            raise ValueError("timezone")
+            if not legacy:
+                raise ValueError("timezone")
+            dt = dt.replace(tzinfo=timezone.utc)
         ms = (dt - EPOCH) // timedelta(milliseconds=1)
     else:
         n = Decimal(str(value))
@@ -46,15 +48,15 @@ def normalize(data):
             ms = data["ts_ms"]
             if type(ms) is not int or not 0 <= ms < 4102444800000:
                 raise ValueError("ts_ms")
-            if "timestamp" in data and instant(data["timestamp"]) != ms:
+            if "timestamp" in data and instant(data["timestamp"], "device_id" in data) != ms:
                 raise ValueError("conflicting dates")
         else:
-            ms = instant(data.get("timestamp"))
+            ms = instant(data.get("timestamp"), "device_id" in data)
         amounts = []
         for field in ("energy_consumption", "value", "wh"):
             if field in data:
                 n = Decimal(str(data[field]))
-                if not n.is_finite() or not 0 <= n <= 10**12:
+                if not n.is_finite() or not 0 <= n <= 10**12 or len(n.as_tuple().digits) > 24:
                     raise ValueError("range")
                 if field != "wh":
                     n *= 1000

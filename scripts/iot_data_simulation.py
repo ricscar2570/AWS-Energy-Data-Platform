@@ -1,39 +1,49 @@
-from AWSIoTPythonSDK.MQTTLib import AWSIoTMQTTClient
-
+"""Finite local demo by default. AWS IoT requires deliberate opt-in."""
+import argparse
 import json
 import random
 import time
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--count", type=int, default=100)
+    parser.add_argument("--sensors", type=int, default=10)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--aws-endpoint", help="Opt into billable AWS IoT with local certificates")
+    parser.add_argument("--mqtt", action="store_true", help="Publish to local Compose instead of stdout")
+    args = parser.parse_args()
+    if args.count < 1 or args.sensors < 1 or (args.mqtt and args.aws_endpoint):
+        parser.error("Choose one destination and positive counts")
+    rng = random.Random(args.seed)
+    start = int(time.time()) if args.mqtt or args.aws_endpoint else 1704067200
+    if args.aws_endpoint:
+        from AWSIoTPythonSDK.MQTTLib import AWSIoTMQTTClient
+        client = AWSIoTMQTTClient("EnergySensor01")
+        client.configureEndpoint(args.aws_endpoint, 8883)
+        client.configureCredentials("root-ca.pem", "private.pem.key", "certificate.pem.crt")
+        client.connect()
+    elif args.mqtt:
+        import paho.mqtt.client as mqtt
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        client.connect("127.0.0.1")
+        client.loop_start()
+    for i in range(args.count):
+        data = json.dumps(dict(sensor_id=f"Sensor{i%args.sensors+1:02}",
+                               timestamp=start+5*(i//args.sensors),
+                               energy_consumption=rng.randint(10000,50000)/100,status="active"))
+        if args.mqtt:
+            client.publish("energy/data", data, 1).wait_for_publish(10)
+        elif args.aws_endpoint:
+            client.publish("energy/data", data, 1)
+            time.sleep(5)
+        else:
+            print(data)
+    if args.mqtt or args.aws_endpoint:
+        client.disconnect()
+    if args.mqtt:
+        client.loop_stop()
 
-# Initialize the IoT client to communicate with AWS IoT Core
-client = AWSIoTMQTTClient("EnergySensor01")  # Unique client ID for this sensor simulation
-client.configureEndpoint("your-iot-endpoint.amazonaws.com", 8883)  # Replace with your AWS IoT Core endpoint
-client.configureCredentials("root-ca.pem", "private.pem.key", "certificate.pem.crt")  # Paths to AWS IoT certificates
 
-
-
-# Connect the client to AWS IoT Core
-client.connect()
-
-
-# Define the topic where energy data will be published
-topic = "energy/data"
-
-
-
-# Simulate data publishing
-while True:
-    # Create a payload with random energy consumption data
-    payload = {
-        "sensor_id": "Sensor01",  # ID of the sensor
-        "timestamp": time.time(),  # Current timestamp
-        "energy_consumption": round(random.uniform(100, 500), 2),  # Random energy value between 100 and 500 kWh
-        "status": "active"  # Sensor status
-    }
-
-    # Publish the data to the topic
-    client.publish(topic, json.dumps(payload), 1)  # QoS set to 1 for delivery guarantee
-    print(f"Published: {payload}")  # Log the data sent
-    time.sleep(5)  # Wait for 5 seconds before sending the next data point
-
+if __name__ == "__main__":
+    main()

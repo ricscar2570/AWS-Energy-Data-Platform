@@ -79,3 +79,36 @@ Ledger(sys.argv[1]).ingest("p",1,fail())"""
             result = lambda_handler({"Records":[record,record,{"body":event(3,wh=400000)}]},None)
         self.assertEqual(result,{"processed":3,"alerts":1})
         client.publish.assert_called_once()
+
+    def test_seeded_generator_is_offline_and_repeatable(self):
+        import io
+        from contextlib import redirect_stdout
+        from scripts.iot_data_simulation import main
+        def generate():
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["generator","--count","21"]), redirect_stdout(output):
+                main()
+            return output.getvalue().encode().splitlines()
+        first = generate()
+        self.assertEqual(first, generate())
+        self.store.ingest("generator",0,first)
+        self.store.ingest("generator",0,first)
+        self.assertEqual(self.store.report()["counts"], {"accepted":21})
+
+    def test_generator_publish_clients(self):
+        from scripts.iot_data_simulation import main
+        import types
+        for flag, modules, factory in [
+            (["--aws-endpoint","mock.invalid"], ["AWSIoTPythonSDK","AWSIoTPythonSDK.MQTTLib"], "AWSIoTMQTTClient"),
+            (["--mqtt"], ["paho","paho.mqtt","paho.mqtt.client"], "Client")]:
+            fake = {m: types.ModuleType(m) for m in modules}
+            for parent, child in zip(modules,modules[1:]):
+                setattr(fake[parent],child.split(".")[-1],fake[child])
+            sdk = fake[modules[-1]]
+            sdk.CallbackAPIVersion = Mock()
+            ctor = Mock()
+            setattr(sdk,factory,ctor)
+            with patch.dict(sys.modules, fake), patch("time.sleep"), patch.object(sys,"argv",["gen","--count","1"]+flag):
+                main()
+            ctor.return_value.publish.assert_called_once()
+            ctor.return_value.disconnect.assert_called_once()

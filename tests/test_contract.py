@@ -28,3 +28,24 @@ class Contract(unittest.TestCase):
                        dict(ts_ms=True)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 normalize(dict(self.row, **change))
+
+    def test_legacy_and_limits(self):
+        old = dict(device_id="101", value=42.5, timestamp="2025-01-01T12:00:00")
+        current = normalize(old)
+        self.assertEqual(current["ts_ms"], 1735732800000)
+        self.assertEqual(normalize(dict(old, **current)), current)
+        for t in ("2100-01-01T00:00:00Z", "1969-12-31T23:59:59Z"):
+            with self.assertRaises(ValueError):
+                normalize(dict(self.row, timestamp=t))
+        with self.assertRaises(ValueError):
+            normalize(dict(self.row, energy_consumption="1.00000000000000000000000000001"))
+
+    def test_v1_fingerprints_and_shape(self):
+        import hashlib
+        from pathlib import Path
+        import scripts.energy_contract as contract
+        files = [(Path(contract.__file__), "ec2e371745e4530301119c3f2fe7e5140f437bf870f10923ee63d61f7e3c6cc5"),
+                 (Path("energy.v1.schema.json"), "15607613ad527296b2920eea668a141339515ca7ecdebad878804b69af7586b3")]
+        for path, digest in files:
+            self.assertEqual(hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), digest)
+        self.assertEqual(set(normalize(self.row)), set(json.loads(files[1][0].read_text())["required"]))

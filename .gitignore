@@ -9,3 +9,6 @@ ops/kafka.jar
 ops/dbt/target/
 ops/dbt/logs/
 spark-warehouse/
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfvars

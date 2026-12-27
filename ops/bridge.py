@@ -1,6 +1,7 @@
 """One local MQTT partition, durable acceptance, Kafka outbox and ClickHouse sink."""
 import json
 import queue
+import threading
 from urllib.request import Request, urlopen
 
 from confluent_kafka import Producer, Consumer
@@ -31,10 +32,14 @@ def run():
     q = queue.Queue(maxsize=256)
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,client_id="energy-bridge",
                          clean_session=False, manual_ack=True)
+    subscribed = threading.Event()
+    client.on_subscribe = lambda *args: subscribed.set()
     client.on_connect = lambda c,u,f,r,p: c.subscribe("energy/data",qos=1)
     client.on_message = lambda c,u,msg: q.put(msg)
     client.connect("mqtt")
     client.loop_start()
+    if not subscribed.wait(10):
+        raise TimeoutError("MQTT subscription not ready")
     start_http_server(9610)
     try:
         while True:

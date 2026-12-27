@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnergyStream canonical reading",
+  "type": "object",
+  "required": ["schema","sensor_id","event_id","wh","ts_ms"],
+  "properties": {
+    "schema": {"const":"energy.v1"},
+    "sensor_id": {"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"},
+    "event_id": {"type":"string","pattern":"^[A-Za-z0-9._:-]{1,128}$"},
+    "wh": {"type":"integer","minimum":0,"maximum":1000000000000},
+    "ts_ms": {"type":"integer","minimum":0,"exclusiveMaximum":4102444800000}
+  }
+}
