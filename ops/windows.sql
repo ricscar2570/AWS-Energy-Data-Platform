@@ -16,4 +16,4 @@ CREATE TABLE totals (
 INSERT INTO totals
 SELECT sensor_id, window_start, SUM(wh), COUNT(*)
 FROM TABLE(TUMBLE(TABLE readings, DESCRIPTOR(observed), INTERVAL '1' MINUTE))
-GROUP BY sensor_id,window_start;
+GROUP BY sensor_id,window_start,window_end;

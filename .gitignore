@@ -2,3 +2,10 @@
 __pycache__/
 .env
 *.pem
+__pycache__/
+.coverage
+*.sqlite*
+ops/kafka.jar
+ops/dbt/target/
+ops/dbt/logs/
+spark-warehouse/
