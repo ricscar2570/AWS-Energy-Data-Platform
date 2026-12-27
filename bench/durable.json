@@ -1,0 +1,14 @@
+{
+  "counts": {
+    "accepted": 190000,
+    "duplicate": 10000
+  },
+  "windows": 10000,
+  "wh": 1900000,
+  "offsets": 200000,
+  "batch_size": 1000,
+  "seconds": 6.064374694997241,
+  "rows_per_second": 32979,
+  "p95_commit_ms": 40.581125151220476,
+  "reopen_and_replay_ms": 2.961342999697081
+}

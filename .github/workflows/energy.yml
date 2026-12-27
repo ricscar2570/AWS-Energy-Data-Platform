@@ -32,5 +32,22 @@ jobs:
       - run: |
           pip install pyspark==3.5.4
           export ICEBERG_JAR="$RUNNER_TEMP/iceberg.jar"
-          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.7.1/iceberg-spark-runtime-3.5_2.12-1.7.1.jar -o "$ICEBERG_JAR"
+          bash ops/jar.sh iceberg/iceberg-spark-runtime-3.5_2.12/1.7.1/iceberg-spark-runtime-3.5_2.12-1.7.1.jar "$ICEBERG_JAR"
           python -m ops.lake
+  reliability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install coverage==7.13.3
+          coverage run -m unittest discover -s tests -v
+          coverage report --include='scripts/*' --fail-under=95
+          python -m bench.durable
+          g++ -Wall -Wextra -Werror -O2 -std=c++17 bench/kernel.cpp -o /tmp/kernel
+          /tmp/kernel

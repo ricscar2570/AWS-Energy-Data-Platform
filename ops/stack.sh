@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export COMPOSE_PROJECT_NAME="energytest${RANDOM}$$"
-curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.3.0-1.20/flink-sql-connector-kafka-3.3.0-1.20.jar -o ops/kafka.jar
+bash ops/jar.sh flink/flink-sql-connector-kafka/3.3.0-1.20/flink-sql-connector-kafka-3.3.0-1.20.jar ops/kafka.jar
 trap 'rc=$?; if [ "$rc" != 0 ]; then docker compose logs --tail 35; fi; docker compose down -v' EXIT
 docker compose up -d
 for n in {1..60}; do
