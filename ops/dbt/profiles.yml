@@ -1,0 +1,11 @@
+energy:
+  target: local
+  outputs:
+    local:
+      type: clickhouse
+      host: 127.0.0.1
+      port: 8123
+      user: energy
+      password: local-demo
+      schema: energy
+      threads: 1

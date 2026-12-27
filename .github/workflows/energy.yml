@@ -1,0 +1,17 @@
+name: EnergyStream
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  streaming:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install paho-mqtt==2.1.0 confluent-kafka==2.8.2 dbt-clickhouse==1.9.2 dbt-core==1.9.8
+      - run: bash ops/stack.sh
