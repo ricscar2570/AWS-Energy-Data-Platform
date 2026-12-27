@@ -1,0 +1,11 @@
+version: 2
+sources:
+  - name: telemetry
+    schema: energy
+    tables:
+      - name: totals
+models:
+  - name: meters
+    columns:
+      - name: sensor_id
+        tests: [unique, not_null]

@@ -1,3 +1,66 @@
+# EnergyStream · Event-time processing for energy telemetry
+
+A reproducible local reference implementation with synthetic IoT events. The [companion serverless adapter](https://github.com/ricscar2570/Serverless-Data-Engineering-Pipeline/pull/1) shares the v1 validator and schema. The original CloudFormation and historical notes are preserved separately from the verified local paths. No cloud account is required.
+
+## Try it in Python 3.12
+
+Run commands from the repository root in a fresh directory. Reusing the same source name requires an immutable prefix. Use a new source ID when replacing a file.
+
+```sh
+python scripts/iot_data_simulation.py --count 10000 > readings.jsonl
+python -m scripts.ledger demo.sqlite readings.jsonl --source synthetic-1
+python -m scripts.ledger demo.sqlite readings.jsonl --source synthetic-1
+python -m unittest discover -s tests -v
+python -m bench.durable
+```
+
+Both imports report 10,000 accepted readings, 840 windows and 3,013,876,570 Wh. The SQLite WAL transaction commits event identity, totals, source positions and quarantine together. Crash tests terminate a writer mid-transaction. Counters and watt-hours are reconciled on read. Each partition is contiguous starting at zero. Retain the immutable source for reprocessing since quarantine stores only a reason, position and fingerprint. Use a new database to deliberately recompute a corrected source.
+
+## Live local stack
+
+Use Docker Compose v2 on a trusted development host, Python 3.12, curl and a Bash shell with sha256sum. The initial setup downloads packages, images and verified connector jars. No AWS credentials belong in this environment.
+
+```sh
+python -m pip install paho-mqtt==2.1.0 dbt-clickhouse==1.9.2 dbt-core==1.9.8
+bash ops/stack.sh --keep
+python scripts/iot_data_simulation.py --mqtt --count 1000
+```
+
+Without --keep the smoke test removes its own randomized Compose project and volumes on exit. With --keep it prints the exact cleanup command. Do not remove the volume to restart an existing bridge. The default local Grafana login is admin / local-demo on http://127.0.0.1:3000/d/energy. Prometheus runs at http://127.0.0.1:9090. Loopback-only ports and public demo credentials are for isolated test machines.
+
+```mermaid
+flowchart TD
+  A[MQTT QoS 1] --> B[SQLite ledger and outbox]
+  B --> C[Kafka readings]
+  B --> D[Quarantine]
+  C --> E[Flink event-time windows]
+  E --> F[Kafka totals]
+  F --> G[ClickHouse]
+  G --> H[dbt meters]
+  G --> I[Prometheus]
+  B --> I
+  I --> J[Grafana]
+```
+
+The check sends three unique readings, a duplicate, a later event to advance the watermark, a late record and malformed JSON. The first closed minute must total 13,000 Wh. A bounded MQTT queue limits pending work. The outbox retries unsent reads. A crash between a Kafka acknowledgement and SQLite marking the message sent can replay it. No distributed exactly-once guarantee is claimed. Flink checkpoints in the demo are ephemeral. ClickHouse uses ReplacingMergeTree keyed by sensor and minute with FINAL reads. A single Kafka partition and a single worker are intentional. The last window stays open until later telemetry arrives. Set retention and disk limits before long-running use.
+
+## Contract and failure boundaries
+
+[energy.v1](energy.v1.schema.json) uses integer Wh per interval, never cumulative meter values. The aliases energy_consumption and value accept kWh in 0.001 increments. The numeric timestamp fallback interprets 100000000000 and above as milliseconds. Use ts_ms explicitly for older dates. ISO dates require a timezone except legacy device_id payloads, interpreted as UTC. Supply a globally unique event_id or emit at most one reading per meter per millisecond. Incompatible reuse of an ID enters quarantine. Late events are excluded when a minute closes at the per-meter high-water mark minus ten seconds. Flink uses a stream watermark, so sparse sensors can diverge from the local per-meter ledger. Reconcile such sources before publishing. Contract changes must update both repositories and pinned fingerprints.
+
+## Reproducible measurements
+
+- [Durable ingestion](bench/durable.json) measures 200,000 inputs in batches of 1,000 on local SQLite, including parsing and commit, excluding generation. The run accepted 190,000 unique readings, identified 10,000 duplicates and verified 1,900,000 Wh. Reopen time includes replay of the last committed batch. This is separate from the interrupted-writer test.
+- [Native computation](bench/kernel.jsonl) is a separate synthetic stress test, **not pipeline throughput**. Compile with `g++ -O2 -std=c++17 bench/kernel.cpp -o /tmp/kernel && /tmp/kernel`. Each run checks 100 million in-memory arrivals from 10,000 virtual meters, including 5 million duplicates and 10 million out-of-order events. The test checks every one of 1,590,000 time buckets against an independent formula. It uses dense integer IDs and a bitmap. Timings exclude transport, serialization, persistence and final assertions.
+- [Spark and Iceberg](ops/lake.py) are an independent local backfill test. With Java 17 and PySpark 3.5.4 run `bash ops/jar.sh iceberg/iceberg-spark-runtime-3.5_2.12/1.7.1/iceberg-spark-runtime-3.5_2.12-1.7.1.jar /tmp/energy-iceberg.jar` then `ICEBERG_JAR=/tmp/energy-iceberg.jar python -m ops.lake`. The catalog is temporary. Two merges with repeated rows must preserve 1,000 IDs and 499,500,000 Wh after an additive schema change.
+- CI measures statement coverage for the Python scripts exercised by unit tests. Docker services, dbt, Terraform and Spark have separate integration or validation checks. Timings vary with machine and load. Sustained end-to-end throughput and disaster recovery across hosts remain unmeasured.
+
+## Optional cloud boundary
+
+CI only validates Terraform with backend initialization disabled. The optional profile defaults to zero resources. Never apply it for this demo. A real deployment requires an external Lambda ARN, execution role, stream and topic permissions and ENERGY_TOPIC_ARN. Alert deduplication is scoped to one invocation. AWS publishing requires explicit --aws-endpoint and certificates and may incur charges. The original cloud design below describes goals and external steps outside local validation.
+
+## Historical AWS proposal
+
 # AWS Energy Data Platform
 
 ## Overview
@@ -192,7 +255,3 @@ sns.publish(
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
 ---
-
-
-
-

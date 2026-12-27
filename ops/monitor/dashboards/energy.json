@@ -1,0 +1,92 @@
+{
+  "title": "EnergyStream",
+  "uid": "energy",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Warehouse availability",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "energy"
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"energy-warehouse\"}",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "title": "Insert queries per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "energy"
+      },
+      "targets": [
+        {
+          "expr": "increase(ClickHouseProfileEvents_InsertQuery[1m])",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 3,
+      "title": "Readings by outcome",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "energy"
+      },
+      "targets": [
+        {
+          "expr": "energystream_readings_total",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 4,
+      "title": "Completed windows",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "energy"
+      },
+      "targets": [
+        {
+          "expr": "energystream_windows_total",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}
